@@ -28,7 +28,7 @@ jobs:
           path: state.json
           key: metaculus-bot-state-${{ github.run_id }}
           restore-keys: metaculus-bot-state-
-      - name: Run bot (scheduled runs: MiniBench + Fall, live, LLM on)
+      - name: Run bot scheduled
         if: github.event_name == 'schedule'
         env:
           METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
