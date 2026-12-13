@@ -1,0 +1,53 @@
+name: Forecast on new FutureEval / MiniBench questions
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+    inputs:
+      tournament:
+        description: "minibench | fall | test"
+        default: "test"
+        required: true
+      live:
+        description: "true = submit for real, false = dry-run"
+        default: "false"
+        required: true
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore bot state
+        uses: actions/cache@v4
+        with:
+          path: state.json
+          key: metaculus-bot-state-${{ github.run_id }}
+          restore-keys: metaculus-bot-state-
+      - name: Run bot (scheduled runs: MiniBench + Fall, live, LLM on)
+        if: github.event_name == 'schedule'
+        env:
+          METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          FORECAST_MODEL: "nvidia/nemotron-3-ultra-550b-a55b:free,recursive/flint-v1.1:free,nvidia/nemotron-3.5-lightning:free"
+        run: |
+          if [ -z "$METACULUS_TOKEN" ] || [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "Secrets not set yet - skipping, nothing submitted."
+            exit 0
+          fi
+          python3 bot.py --tournament minibench --live --allow-llm --samples 3 --max-llm-calls 36
+          python3 bot.py --tournament fall --live --allow-llm --samples 1 --max-llm-calls 10
+      - name: Run bot (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          FORECAST_MODEL: "nvidia/nemotron-3-ultra-550b-a55b:free,recursive/flint-v1.1:free,nvidia/nemotron-3.5-lightning:free"
+        run: |
+          ARGS="--tournament ${{ inputs.tournament }}"
+          if [ "${{ inputs.live }}" = "true" ]; then ARGS="$ARGS --live --allow-llm"; fi
+          python3 bot.py $ARGS
